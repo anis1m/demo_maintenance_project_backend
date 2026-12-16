@@ -1,6 +1,6 @@
 
 import type { RequestHandler } from "express";
-import { eq } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 
 import { db } from "../db";
 import {
@@ -170,7 +170,8 @@ export const getAllMachines: RequestHandler = async (req, res, next) => {
   try {
     const machines = await db
       .select()
-      .from(machinesTable);
+      .from(machinesTable)
+      .orderBy(desc(machinesTable.id));
 
     res.status(200).json({
       data: machines,

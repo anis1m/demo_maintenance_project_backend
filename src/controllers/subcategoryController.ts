@@ -1,6 +1,6 @@
 
 import type { RequestHandler } from "express";
-import { eq } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 
 import { db } from "../db";
 import {
@@ -28,6 +28,7 @@ export const createSubCategory: RequestHandler = async (
     const [category] = await db
       .select()
       .from(categoriesTable)
+      .orderBy(desc(categoriesTable.id))
       .where(eq(categoriesTable.id, Number(categoryId)));
 
     if (!category) {

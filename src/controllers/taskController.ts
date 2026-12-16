@@ -1,6 +1,6 @@
 
 import type { RequestHandler } from "express";
-import { eq } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 
 import { db } from "../db";
 import { tasksTable } from "../db/schema";
@@ -40,7 +40,8 @@ export const getAllTasks: RequestHandler = async (req, res, next) => {
   try {
     const tasks = await db
       .select()
-      .from(tasksTable);
+      .from(tasksTable)
+      .orderBy(desc(tasksTable.id))
 
     res.status(200).json({
       data: tasks,

@@ -1,6 +1,6 @@
 
 import type { RequestHandler } from "express";
-import { eq } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 
 import { db } from "../db/index";
 import { categoriesTable } from "../db/schema";
@@ -74,7 +74,7 @@ export const getAllCategories: RequestHandler = async (
     const categories = await db
       .select()
       .from(categoriesTable)
-      .orderBy(categoriesTable.id);
+      .orderBy(desc(categoriesTable.id));
 
     res.status(200).json({
       success: true,

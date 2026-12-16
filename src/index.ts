@@ -1,13 +1,22 @@
-import dotenv from "dotenv";
-dotenv.config();
-import "./db/index"
 import express from "express";
+import cors from "cors";
 import categoryRoutes from "./routes/categoryRoutes";
 import subCategoryRoutes from "./routes/subcategoryRoutes";
 import taskRoutes from "./routes/taskRoutes";
 import machineRoutes from "./routes/machineRoutes";
 
 const app = express();
+
+app.use(
+  cors({
+    origin: [
+      "http://localhost:5173",
+      "http://localhost:3000",
+    ],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
 
 app.use(express.json());
 
