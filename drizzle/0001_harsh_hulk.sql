@@ -1,0 +1,1 @@
+ALTER TABLE "tasks" ADD COLUMN "taskdatevalue" integer NOT NULL;

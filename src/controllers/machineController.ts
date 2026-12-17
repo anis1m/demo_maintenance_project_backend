@@ -12,7 +12,7 @@ import {
 // CREATE MACHINE
 export const createMachine: RequestHandler = async (req, res, next) => {
   try {
-    const { categoryId, name, description } = req.body;
+    const { categoryId, name, description, tasks } = req.body;
 
     if (
       categoryId === undefined ||
@@ -55,6 +55,17 @@ export const createMachine: RequestHandler = async (req, res, next) => {
         description: description ?? null,
       })
       .returning();
+
+    if (Array.isArray(tasks)) {
+      if (tasks.length > 0) {
+        const resultTasks = await db.insert(tasksTable).values(
+          tasks.map((x) => ({
+            ...x,
+            machineId: machine.id,
+          })),
+        );
+      }
+    }
 
     res.status(201).json({
       message: "Machine created successfully",

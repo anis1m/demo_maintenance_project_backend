@@ -12,7 +12,8 @@ import {
 // CREATE TASK
 export const createTask: RequestHandler = async (req, res, next) => {
   try {
-    const { machineId, name, description, taskdatetype } = req.body;
+    const { machineId, name, description, taskdatetype, taskdatevalue } =
+      req.body;
 
     if (
       machineId === undefined ||
@@ -63,6 +64,7 @@ export const createTask: RequestHandler = async (req, res, next) => {
         name: name.trim(),
         description: description ?? null,
         taskdatetype,
+        taskdatevalue,
       })
       .returning();
 
@@ -79,14 +81,7 @@ export const createTask: RequestHandler = async (req, res, next) => {
 export const getAllTasks: RequestHandler = async (req, res, next) => {
   try {
     const tasks = await db
-      .select({
-        id: tasksTable.id,
-        name: tasksTable.name,
-        description: tasksTable.description,
-        machineId: tasksTable.machineId,
-        machineName: machinesTable.name,
-        taskdatetype: tasksTable.taskdatetype,
-      })
+      .select()
       .from(tasksTable)
       .leftJoin(machinesTable, eq(tasksTable.machineId, machinesTable.id))
       .orderBy(desc(tasksTable.id));
@@ -144,14 +139,7 @@ export const getTaskDetails: RequestHandler = async (req, res, next) => {
     }
 
     const [task] = await db
-      .select({
-        id: tasksTable.id,
-        name: tasksTable.name,
-        description: tasksTable.description,
-        machineId: tasksTable.machineId,
-        taskdatetype: tasksTable.taskdatetype,
-        machineName: machinesTable.name,
-      })
+      .select()
       .from(tasksTable)
       .leftJoin(machinesTable, eq(tasksTable.machineId, machinesTable.id))
       .where(eq(tasksTable.id, id));
@@ -192,7 +180,8 @@ export const updateTask: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    const { machineId, name, description, taskdatetype } = req.body;
+    const { machineId, name, description, taskdatetype, taskdatevalue } =
+      req.body;
 
     if (
       machineId === undefined &&
@@ -223,6 +212,7 @@ export const updateTask: RequestHandler = async (req, res, next) => {
       name?: string;
       description?: string | null;
       taskdatetype?: "Day" | "Month" | "Year";
+      taskdatevalue?: number;
     } = {};
 
     if (machineId !== undefined) {
@@ -275,6 +265,10 @@ export const updateTask: RequestHandler = async (req, res, next) => {
       }
 
       updateData.taskdatetype = taskdatetype;
+    }
+
+    if (taskdatevalue) {
+      updateData.taskdatevalue = taskdatevalue;
     }
 
     const [updatedTask] = await db

@@ -30,6 +30,7 @@ export const tasksTable = pgTable("tasks", {
   name: varchar({ length: 200 }).notNull(),
   description: varchar({ length: 500 }),
   taskdatetype: taskdatetypeEnum().notNull(),
+  taskdatevalue: integer().notNull(),
 });
 
 export const taskLog = pgTable("tasklog", {
