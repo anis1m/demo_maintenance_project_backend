@@ -38,8 +38,8 @@ export const taskLog = pgTable("tasklog", {
   taskId: integer()
     .notNull()
     .references(() => tasksTable.id, { onDelete: "cascade" }),
-  duedate: date(),
-  completed_date: date().notNull(),
+  duedate: date({ mode: "date" }),
+  completed_date: date({ mode: "date" }),
 });
 
 // Machines

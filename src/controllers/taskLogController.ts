@@ -70,8 +70,8 @@ export const createTaskLog: RequestHandler = async (req, res, next) => {
       .insert(taskLog)
       .values({
         taskId: parsedTaskId,
-        duedate: duedate ?? null,
-        completed_date,
+        duedate: duedate ? new Date(duedate) : null,
+        completed_date: new Date(completed_date),
       })
       .returning();
 
@@ -226,8 +226,8 @@ export const updateTaskLog: RequestHandler = async (req, res, next) => {
 
     const updateData: {
       taskId?: number;
-      duedate?: string | null;
-      completed_date?: string;
+      duedate?: Date | null;
+      completed_date?: Date;
     } = {};
 
     if (taskId !== undefined) {
@@ -274,7 +274,7 @@ export const updateTaskLog: RequestHandler = async (req, res, next) => {
         return;
       }
 
-      updateData.completed_date = completed_date;
+      updateData.completed_date = new Date(completed_date);
     }
 
     const [updatedLog] = await db

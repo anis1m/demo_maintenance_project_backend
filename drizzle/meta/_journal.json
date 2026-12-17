@@ -15,6 +15,13 @@
       "when": 1797507703958,
       "tag": "0001_harsh_hulk",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797512243798,
+      "tag": "0002_young_vin_gonzales",
+      "breakpoints": true
     }
   ]
 }

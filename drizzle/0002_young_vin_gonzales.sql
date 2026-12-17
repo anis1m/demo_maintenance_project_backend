@@ -1,0 +1,1 @@
+ALTER TABLE "tasklog" ALTER COLUMN "completed_date" DROP NOT NULL;

@@ -58,11 +58,45 @@ export const createMachine: RequestHandler = async (req, res, next) => {
 
     if (Array.isArray(tasks)) {
       if (tasks.length > 0) {
-        const resultTasks = await db.insert(tasksTable).values(
-          tasks.map((x) => ({
-            ...x,
-            machineId: machine.id,
+        const resultTasks = await db
+          .insert(tasksTable)
+          .values(
+            tasks.map((x) => {
+              const obj = { ...x };
+              obj.machineId = machine.id;
+              delete obj["completed_date"];
+              return obj;
+            }),
+          )
+          .returning();
+
+        await db.insert(taskLog).values(
+          tasks.map((x, i) => ({
+            taskId: resultTasks[i].id,
+            duedate: null,
+            completed_date: new Date(x.completed_date),
           })),
+        );
+
+        await db.insert(taskLog).values(
+          resultTasks.map((x, i) => {
+            const completedDate = new Date(tasks[i].completed_date);
+
+            const dueDate = new Date(completedDate);
+
+            if (x.taskdatetype === "Day") {
+              dueDate.setDate(dueDate.getDate() + x.taskdatevalue);
+            } else if (x.taskdatetype === "Month") {
+              dueDate.setMonth(dueDate.getMonth() + x.taskdatevalue);
+            } else {
+              dueDate.setFullYear(dueDate.getFullYear() + x.taskdatevalue);
+            }
+            return {
+              taskId: x.id,
+              duedate: dueDate,
+              completed_date: null,
+            };
+          }),
         );
       }
     }
@@ -198,7 +232,7 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    const { categoryId, name, description } = req.body;
+    const { categoryId, name, description, tasks } = req.body;
 
     if (
       categoryId === undefined &&
@@ -274,6 +308,10 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
       .set(updateData)
       .where(eq(machinesTable.id, id))
       .returning();
+
+    /* if (Array.isArray(tasks)) {
+      tasks.filter((x) => x.markascompleted);
+    }*/
 
     res.status(200).json({
       message: "Machine updated successfully",
