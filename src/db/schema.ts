@@ -1,4 +1,3 @@
-
 import {
   integer,
   pgTable,
@@ -9,13 +8,10 @@ import {
   primaryKey,
 } from "drizzle-orm/pg-core";
 
-
-
-// Machine status enum
-export const machineStatusEnum = pgEnum("machine_status", [
-  "Pending",
-  "Fulfilled",
-  "Overtime",
+export const taskdatetypeEnum = pgEnum("task_date_type", [
+  "Day",
+  "Month",
+  "Year",
 ]);
 
 // Categories
@@ -25,21 +21,24 @@ export const categoriesTable = pgTable("categories", {
   description: varchar({ length: 500 }),
 });
 
-// Subcategories
-export const subCategoriesTable = pgTable("subcategories", {
-  id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  categoryId: integer()
-    .notNull()
-    .references(() => categoriesTable.id, { onDelete: "restrict" }),
-  name: varchar({ length: 200 }).notNull(),
-  description: varchar({ length: 500 }),
-});
-
 // Tasks
 export const tasksTable = pgTable("tasks", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  machineId: integer()
+    .notNull()
+    .references(() => machinesTable.id, { onDelete: "cascade" }),
   name: varchar({ length: 200 }).notNull(),
   description: varchar({ length: 500 }),
+  taskdatetype: taskdatetypeEnum().notNull(),
+});
+
+export const taskLog = pgTable("tasklog", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  taskId: integer()
+    .notNull()
+    .references(() => tasksTable.id, { onDelete: "cascade" }),
+  duedate: date(),
+  completed_date: date().notNull(),
 });
 
 // Machines
@@ -50,37 +49,11 @@ export const machinesTable = pgTable("machines", {
     .notNull()
     .references(() => categoriesTable.id, { onDelete: "restrict" }),
 
-  subCategoryId: integer()
-    .notNull()
-    .references(() => subCategoriesTable.id, { onDelete: "restrict" }),
-
-  estimatedCompletionDate: date(),
-
-  addedOn: timestamp()
-    .notNull()
-    .defaultNow(),
-
-  status: machineStatusEnum()
-    .notNull()
-    .default("Pending"),
+  name: varchar({ length: 200 }).notNull(),
+  description: varchar({ length: 500 }),
 });
 
 // Machine-Tasks junction table
-export const machineTasksTable = pgTable(
-  "machine_tasks",
-  {
-    machineId: integer()
-      .notNull()
-      .references(() => machinesTable.id, { onDelete: "cascade" }),
-
-    taskId: integer()
-      .notNull()
-      .references(() => tasksTable.id, { onDelete: "cascade" }),
-  },
-  (table) => [
-    primaryKey({ columns: [table.machineId, table.taskId] }),
-  ]
-);
 
 // ================================
 // TYPESCRIPT TYPES
@@ -89,11 +62,11 @@ export const machineTasksTable = pgTable(
 export type Category = typeof categoriesTable.$inferSelect;
 export type NewCategory = typeof categoriesTable.$inferInsert;
 
-export type SubCategory = typeof subCategoriesTable.$inferSelect;
-export type NewSubCategory = typeof subCategoriesTable.$inferInsert;
-
 export type Task = typeof tasksTable.$inferSelect;
 export type NewTask = typeof tasksTable.$inferInsert;
+
+export type TaskLog = typeof taskLog.$inferSelect;
+export type NewTaskLog = typeof taskLog.$inferInsert;
 
 export type Machine = typeof machinesTable.$inferSelect;
 export type NewMachine = typeof machinesTable.$inferInsert;

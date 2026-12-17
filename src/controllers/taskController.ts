@@ -1,18 +1,57 @@
-
 import type { RequestHandler } from "express";
 import { eq, desc } from "drizzle-orm";
 
 import { db } from "../db";
-import { tasksTable } from "../db/schema";
+import {
+  machinesTable,
+  tasksTable,
+  taskLog,
+  taskdatetypeEnum,
+} from "../db/schema";
 
 // CREATE TASK
 export const createTask: RequestHandler = async (req, res, next) => {
   try {
-    const { name, description } = req.body;
+    const { machineId, name, description, taskdatetype } = req.body;
 
-    if (!name || typeof name !== "string" || !name.trim()) {
+    if (
+      machineId === undefined ||
+      !name ||
+      typeof name !== "string" ||
+      !name.trim() ||
+      !taskdatetype
+    ) {
       res.status(400).json({
-        message: "Task name is required",
+        message: "Machine, task name and date type are required",
+      });
+      return;
+    }
+
+    const parsedMachineId = Number(machineId);
+
+    if (!Number.isInteger(parsedMachineId) || parsedMachineId <= 0) {
+      res.status(400).json({
+        message: "Invalid machine ID",
+      });
+      return;
+    }
+
+    if (!taskdatetypeEnum.enumValues.includes(taskdatetype)) {
+      res.status(400).json({
+        message: "Invalid task date type",
+        allowedValues: taskdatetypeEnum.enumValues,
+      });
+      return;
+    }
+
+    const [machine] = await db
+      .select()
+      .from(machinesTable)
+      .where(eq(machinesTable.id, parsedMachineId));
+
+    if (!machine) {
+      res.status(404).json({
+        message: "Machine not found",
       });
       return;
     }
@@ -20,8 +59,10 @@ export const createTask: RequestHandler = async (req, res, next) => {
     const [task] = await db
       .insert(tasksTable)
       .values({
+        machineId: parsedMachineId,
         name: name.trim(),
         description: description ?? null,
+        taskdatetype,
       })
       .returning();
 
@@ -34,14 +75,21 @@ export const createTask: RequestHandler = async (req, res, next) => {
   }
 };
 
-
 // GET ALL TASKS
 export const getAllTasks: RequestHandler = async (req, res, next) => {
   try {
     const tasks = await db
-      .select()
+      .select({
+        id: tasksTable.id,
+        name: tasksTable.name,
+        description: tasksTable.description,
+        machineId: tasksTable.machineId,
+        machineName: machinesTable.name,
+        taskdatetype: tasksTable.taskdatetype,
+      })
       .from(tasksTable)
-      .orderBy(desc(tasksTable.id))
+      .leftJoin(machinesTable, eq(tasksTable.machineId, machinesTable.id))
+      .orderBy(desc(tasksTable.id));
 
     res.status(200).json({
       data: tasks,
@@ -50,7 +98,6 @@ export const getAllTasks: RequestHandler = async (req, res, next) => {
     next(error);
   }
 };
-
 
 // GET TASK BY ID
 export const getTaskById: RequestHandler = async (req, res, next) => {
@@ -84,12 +131,10 @@ export const getTaskById: RequestHandler = async (req, res, next) => {
   }
 };
 
-
-// UPDATE TASK
-export const updateTask: RequestHandler = async (req, res, next) => {
+// GET TASK DETAILS WITH MACHINE AND LOGS
+export const getTaskDetails: RequestHandler = async (req, res, next) => {
   try {
     const id = Number(req.params.id);
-    const { name, description } = req.body;
 
     if (!Number.isInteger(id) || id <= 0) {
       res.status(400).json({
@@ -98,29 +143,121 @@ export const updateTask: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    if (name === undefined && description === undefined) {
+    const [task] = await db
+      .select({
+        id: tasksTable.id,
+        name: tasksTable.name,
+        description: tasksTable.description,
+        machineId: tasksTable.machineId,
+        taskdatetype: tasksTable.taskdatetype,
+        machineName: machinesTable.name,
+      })
+      .from(tasksTable)
+      .leftJoin(machinesTable, eq(tasksTable.machineId, machinesTable.id))
+      .where(eq(tasksTable.id, id));
+
+    if (!task) {
+      res.status(404).json({
+        message: "Task not found",
+      });
+      return;
+    }
+
+    const logs = await db
+      .select()
+      .from(taskLog)
+      .where(eq(taskLog.taskId, id))
+      .orderBy(desc(taskLog.id));
+
+    res.status(200).json({
+      data: {
+        ...task,
+        logs,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// UPDATE TASK
+export const updateTask: RequestHandler = async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({
+        message: "Invalid task ID",
+      });
+      return;
+    }
+
+    const { machineId, name, description, taskdatetype } = req.body;
+
+    if (
+      machineId === undefined &&
+      name === undefined &&
+      description === undefined &&
+      taskdatetype === undefined
+    ) {
       res.status(400).json({
         message: "At least one field is required to update",
       });
       return;
     }
 
-    if (
-      name !== undefined &&
-      (typeof name !== "string" || !name.trim())
-    ) {
-      res.status(400).json({
-        message: "Task name cannot be empty",
+    const [existingTask] = await db
+      .select()
+      .from(tasksTable)
+      .where(eq(tasksTable.id, id));
+
+    if (!existingTask) {
+      res.status(404).json({
+        message: "Task not found",
       });
       return;
     }
 
     const updateData: {
+      machineId?: number;
       name?: string;
       description?: string | null;
+      taskdatetype?: "Day" | "Month" | "Year";
     } = {};
 
+    if (machineId !== undefined) {
+      const parsedMachineId = Number(machineId);
+
+      if (!Number.isInteger(parsedMachineId) || parsedMachineId <= 0) {
+        res.status(400).json({
+          message: "Invalid machine ID",
+        });
+        return;
+      }
+
+      const [machine] = await db
+        .select()
+        .from(machinesTable)
+        .where(eq(machinesTable.id, parsedMachineId));
+
+      if (!machine) {
+        res.status(404).json({
+          message: "Machine not found",
+        });
+        return;
+      }
+
+      updateData.machineId = parsedMachineId;
+    }
+
     if (name !== undefined) {
+      if (typeof name !== "string" || !name.trim()) {
+        res.status(400).json({
+          message: "Task name cannot be empty",
+        });
+        return;
+      }
+
       updateData.name = name.trim();
     }
 
@@ -128,18 +265,23 @@ export const updateTask: RequestHandler = async (req, res, next) => {
       updateData.description = description;
     }
 
+    if (taskdatetype !== undefined) {
+      if (!taskdatetypeEnum.enumValues.includes(taskdatetype)) {
+        res.status(400).json({
+          message: "Invalid task date type",
+          allowedValues: taskdatetypeEnum.enumValues,
+        });
+        return;
+      }
+
+      updateData.taskdatetype = taskdatetype;
+    }
+
     const [updatedTask] = await db
       .update(tasksTable)
       .set(updateData)
       .where(eq(tasksTable.id, id))
       .returning();
-
-    if (!updatedTask) {
-      res.status(404).json({
-        message: "Task not found",
-      });
-      return;
-    }
 
     res.status(200).json({
       message: "Task updated successfully",
@@ -149,7 +291,6 @@ export const updateTask: RequestHandler = async (req, res, next) => {
     next(error);
   }
 };
-
 
 // DELETE TASK
 export const deleteTask: RequestHandler = async (req, res, next) => {

@@ -1,57 +1,40 @@
-
 import type { RequestHandler } from "express";
 import { eq, desc } from "drizzle-orm";
 
 import { db } from "../db";
 import {
   categoriesTable,
-  subCategoriesTable,
   machinesTable,
   tasksTable,
-  machineTasksTable,
-  machineStatusEnum,
+  taskLog,
 } from "../db/schema";
 
 // CREATE MACHINE
 export const createMachine: RequestHandler = async (req, res, next) => {
   try {
-    const {
-      categoryId,
-      subCategoryId,
-      estimatedCompletionDate,
-      taskIds = [],
-    } = req.body;
+    const { categoryId, name, description } = req.body;
 
-    if (!categoryId || !subCategoryId) {
+    if (
+      categoryId === undefined ||
+      !name ||
+      typeof name !== "string" ||
+      !name.trim()
+    ) {
       res.status(400).json({
-        message: "Category and SubCategory are required",
-      });
-      return;
-    }
-
-    if (!Array.isArray(taskIds)) {
-      res.status(400).json({
-        message: "taskIds must be an array",
+        message: "Category and machine name are required",
       });
       return;
     }
 
     const parsedCategoryId = Number(categoryId);
-    const parsedSubCategoryId = Number(subCategoryId);
 
-    if (
-      !Number.isInteger(parsedCategoryId) ||
-      parsedCategoryId <= 0 ||
-      !Number.isInteger(parsedSubCategoryId) ||
-      parsedSubCategoryId <= 0
-    ) {
+    if (!Number.isInteger(parsedCategoryId) || parsedCategoryId <= 0) {
       res.status(400).json({
-        message: "Invalid categoryId or subCategoryId",
+        message: "Invalid category ID",
       });
       return;
     }
 
-    // Verify category
     const [category] = await db
       .select()
       .from(categoriesTable)
@@ -64,113 +47,40 @@ export const createMachine: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    // Verify subcategory belongs to the selected category
-    const [subCategory] = await db
-      .select()
-      .from(subCategoriesTable)
-      .where(eq(subCategoriesTable.id, parsedSubCategoryId));
-
-    if (!subCategory) {
-      res.status(404).json({
-        message: "SubCategory not found",
-      });
-      return;
-    }
-
-    if (subCategory.categoryId !== parsedCategoryId) {
-      res.status(400).json({
-        message: "SubCategory does not belong to the selected Category",
-      });
-      return;
-    }
-
-    // Validate task IDs
-    const parsedTaskIds = taskIds.map(Number);
-
-    if (
-      parsedTaskIds.some(
-        (id: number) => !Number.isInteger(id) || id <= 0
-      ) ||
-      new Set(parsedTaskIds).size !== parsedTaskIds.length
-    ) {
-      res.status(400).json({
-        message: "Invalid or duplicate task IDs",
-      });
-      return;
-    }
-
-    if (parsedTaskIds.length > 0) {
-      const existingTasks = await db
-        .select({ id: tasksTable.id })
-        .from(tasksTable)
-        .where(
-          // The complete task validation is performed below.
-          eq(tasksTable.id, parsedTaskIds[0])
-        );
-
-      if (
-        existingTasks.length === 0 &&
-        parsedTaskIds.length === 1
-      ) {
-        res.status(404).json({
-          message: "Task not found",
-        });
-        return;
-      }
-
-      const allTasks = await db
-        .select({ id: tasksTable.id })
-        .from(tasksTable);
-
-      const existingIds = new Set(allTasks.map(task => task.id));
-
-      if (parsedTaskIds.some((id: number) => !existingIds.has(id))) {
-        res.status(404).json({
-          message: "One or more tasks were not found",
-        });
-        return;
-      }
-    }
-
-    // Insert machine and its task mappings atomically
-    const result = await db.transaction(async (tx) => {
-      const [machine] = await tx
-        .insert(machinesTable)
-        .values({
-          categoryId: parsedCategoryId,
-          subCategoryId: parsedSubCategoryId,
-          estimatedCompletionDate: estimatedCompletionDate || null,
-        })
-        .returning();
-
-      if (parsedTaskIds.length > 0) {
-        await tx.insert(machineTasksTable).values(
-          parsedTaskIds.map((taskId: number) => ({
-            machineId: machine.id,
-            taskId,
-          }))
-        );
-      }
-
-      return machine;
-    });
+    const [machine] = await db
+      .insert(machinesTable)
+      .values({
+        categoryId: parsedCategoryId,
+        name: name.trim(),
+        description: description ?? null,
+      })
+      .returning();
 
     res.status(201).json({
       message: "Machine created successfully",
-      data: result,
+      data: machine,
     });
   } catch (error) {
     next(error);
   }
 };
 
-
 // GET ALL MACHINES
 export const getAllMachines: RequestHandler = async (req, res, next) => {
   try {
     const machines = await db
-      .select()
+      .select({
+        id: machinesTable.id,
+        name: machinesTable.name,
+        description: machinesTable.description,
+        categoryId: machinesTable.categoryId,
+        categoryName: categoriesTable.name,
+      })
       .from(machinesTable)
+      .leftJoin(
+        categoriesTable,
+        eq(machinesTable.categoryId, categoriesTable.id),
+      )
       .orderBy(desc(machinesTable.id));
 
     res.status(200).json({
@@ -180,7 +90,6 @@ export const getAllMachines: RequestHandler = async (req, res, next) => {
     next(error);
   }
 };
-
 
 // GET MACHINE BY ID
 export const getMachineById: RequestHandler = async (req, res, next) => {
@@ -214,8 +123,7 @@ export const getMachineById: RequestHandler = async (req, res, next) => {
   }
 };
 
-
-// GET MACHINE WITH CATEGORY, SUBCATEGORY AND TASKS
+// GET MACHINE DETAILS WITH CATEGORY AND TASKS
 export const getMachineDetails: RequestHandler = async (req, res, next) => {
   try {
     const id = Number(req.params.id);
@@ -228,8 +136,19 @@ export const getMachineDetails: RequestHandler = async (req, res, next) => {
     }
 
     const [machine] = await db
-      .select()
+      .select({
+        id: machinesTable.id,
+        name: machinesTable.name,
+        description: machinesTable.description,
+        categoryId: machinesTable.categoryId,
+        categoryName: categoriesTable.name,
+        categoryDescription: categoriesTable.description,
+      })
       .from(machinesTable)
+      .leftJoin(
+        categoriesTable,
+        eq(machinesTable.categoryId, categoriesTable.id),
+      )
       .where(eq(machinesTable.id, id));
 
     if (!machine) {
@@ -239,42 +158,22 @@ export const getMachineDetails: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    const [category] = await db
+    const tasks = await db
       .select()
-      .from(categoriesTable)
-      .where(eq(categoriesTable.id, machine.categoryId));
-
-    const [subCategory] = await db
-      .select()
-      .from(subCategoriesTable)
-      .where(eq(subCategoriesTable.id, machine.subCategoryId));
-
-    const taskMappings = await db
-      .select({
-        id: tasksTable.id,
-        name: tasksTable.name,
-        description: tasksTable.description,
-      })
-      .from(machineTasksTable)
-      .innerJoin(
-        tasksTable,
-        eq(machineTasksTable.taskId, tasksTable.id)
-      )
-      .where(eq(machineTasksTable.machineId, id));
+      .from(tasksTable)
+      .where(eq(tasksTable.machineId, id))
+      .orderBy(desc(tasksTable.id));
 
     res.status(200).json({
       data: {
         ...machine,
-        category,
-        subCategory,
-        tasks: taskMappings,
+        tasks,
       },
     });
   } catch (error) {
     next(error);
   }
 };
-
 
 // UPDATE MACHINE
 export const updateMachine: RequestHandler = async (req, res, next) => {
@@ -288,13 +187,18 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    const {
-      categoryId,
-      subCategoryId,
-      estimatedCompletionDate,
-      status,
-      taskIds,
-    } = req.body;
+    const { categoryId, name, description } = req.body;
+
+    if (
+      categoryId === undefined &&
+      name === undefined &&
+      description === undefined
+    ) {
+      res.status(400).json({
+        message: "At least one field is required to update",
+      });
+      return;
+    }
 
     const [existingMachine] = await db
       .select()
@@ -308,152 +212,57 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    const newCategoryId =
-      categoryId !== undefined
-        ? Number(categoryId)
-        : existingMachine.categoryId;
-
-    const newSubCategoryId =
-      subCategoryId !== undefined
-        ? Number(subCategoryId)
-        : existingMachine.subCategoryId;
-
-    if (
-      !Number.isInteger(newCategoryId) ||
-      newCategoryId <= 0 ||
-      !Number.isInteger(newSubCategoryId) ||
-      newSubCategoryId <= 0
-    ) {
+    if (name !== undefined && (typeof name !== "string" || !name.trim())) {
       res.status(400).json({
-        message: "Invalid categoryId or subCategoryId",
+        message: "Machine name cannot be empty",
       });
       return;
-    }
-
-    if (
-      categoryId !== undefined ||
-      subCategoryId !== undefined
-    ) {
-      const [subCategory] = await db
-        .select()
-        .from(subCategoriesTable)
-        .where(eq(subCategoriesTable.id, newSubCategoryId));
-
-      if (!subCategory) {
-        res.status(404).json({
-          message: "SubCategory not found",
-        });
-        return;
-      }
-
-      if (subCategory.categoryId !== newCategoryId) {
-        res.status(400).json({
-          message: "SubCategory does not belong to the selected Category",
-        });
-        return;
-      }
-    }
-
-    if (
-      status !== undefined &&
-      !machineStatusEnum.enumValues.includes(status)
-    ) {
-      res.status(400).json({
-        message: "Invalid machine status",
-        allowedValues: machineStatusEnum.enumValues,
-      });
-      return;
-    }
-
-    if (
-      taskIds !== undefined &&
-      !Array.isArray(taskIds)
-    ) {
-      res.status(400).json({
-        message: "taskIds must be an array",
-      });
-      return;
-    }
-
-    const parsedTaskIds =
-      taskIds !== undefined ? taskIds.map(Number) : undefined;
-
-    if (parsedTaskIds) {
-      if (
-        parsedTaskIds.some(
-          (taskId: number) =>
-            !Number.isInteger(taskId) || taskId <= 0
-        ) ||
-        new Set(parsedTaskIds).size !== parsedTaskIds.length
-      ) {
-        res.status(400).json({
-          message: "Invalid or duplicate task IDs",
-        });
-        return;
-      }
-
-      const allTasks = await db
-        .select({ id: tasksTable.id })
-        .from(tasksTable);
-
-      const existingIds = new Set(allTasks.map(task => task.id));
-
-      if (parsedTaskIds.some((taskId: number) => !existingIds.has(taskId))) {
-        res.status(404).json({
-          message: "One or more tasks were not found",
-        });
-        return;
-      }
     }
 
     const updateData: {
       categoryId?: number;
-      subCategoryId?: number;
-      estimatedCompletionDate?: string | null;
-      status?: "Pending" | "Fulfilled" | "Overtime";
+      name?: string;
+      description?: string | null;
     } = {};
 
     if (categoryId !== undefined) {
-      updateData.categoryId = newCategoryId;
-    }
+      const parsedCategoryId = Number(categoryId);
 
-    if (subCategoryId !== undefined) {
-      updateData.subCategoryId = newSubCategoryId;
-    }
-
-    if (estimatedCompletionDate !== undefined) {
-      updateData.estimatedCompletionDate =
-        estimatedCompletionDate || null;
-    }
-
-    if (status !== undefined) {
-      updateData.status = status;
-    }
-
-    const updatedMachine = await db.transaction(async (tx) => {
-      const [machine] = await tx
-        .update(machinesTable)
-        .set(updateData)
-        .where(eq(machinesTable.id, id))
-        .returning();
-
-      if (parsedTaskIds !== undefined) {
-        await tx
-          .delete(machineTasksTable)
-          .where(eq(machineTasksTable.machineId, id));
-
-        if (parsedTaskIds.length > 0) {
-          await tx.insert(machineTasksTable).values(
-            parsedTaskIds.map((taskId: number) => ({
-              machineId: id,
-              taskId,
-            }))
-          );
-        }
+      if (!Number.isInteger(parsedCategoryId) || parsedCategoryId <= 0) {
+        res.status(400).json({
+          message: "Invalid category ID",
+        });
+        return;
       }
 
-      return machine;
-    });
+      const [category] = await db
+        .select()
+        .from(categoriesTable)
+        .where(eq(categoriesTable.id, parsedCategoryId));
+
+      if (!category) {
+        res.status(404).json({
+          message: "Category not found",
+        });
+        return;
+      }
+
+      updateData.categoryId = parsedCategoryId;
+    }
+
+    if (name !== undefined) {
+      updateData.name = name.trim();
+    }
+
+    if (description !== undefined) {
+      updateData.description = description;
+    }
+
+    const [updatedMachine] = await db
+      .update(machinesTable)
+      .set(updateData)
+      .where(eq(machinesTable.id, id))
+      .returning();
 
     res.status(200).json({
       message: "Machine updated successfully",
@@ -463,7 +272,6 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
     next(error);
   }
 };
-
 
 // DELETE MACHINE
 export const deleteMachine: RequestHandler = async (req, res, next) => {

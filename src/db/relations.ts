@@ -1,66 +1,35 @@
-import { categoriesTable, subCategoriesTable, machinesTable, tasksTable, machineTasksTable } from "./schema";
 import { relations } from "drizzle-orm";
-
+import { categoriesTable, machinesTable, tasksTable, taskLog } from "./schema";
 
 // Category relations
-export const categoriesRelations = relations(
-  categoriesTable,
-  ({ many }) => ({
-    subCategories: many(subCategoriesTable),
-    machines: many(machinesTable),
-  })
-);
-
-// SubCategory relations
-export const subCategoriesRelations = relations(
-  subCategoriesTable,
-  ({ one, many }) => ({
-    category: one(categoriesTable, {
-      fields: [subCategoriesTable.categoryId],
-      references: [categoriesTable.id],
-    }),
-    machines: many(machinesTable),
-  })
-);
+export const categoriesRelations = relations(categoriesTable, ({ many }) => ({
+  machines: many(machinesTable),
+}));
 
 // Machine relations
-export const machinesRelations = relations(
-  machinesTable,
-  ({ one, many }) => ({
-    category: one(categoriesTable, {
-      fields: [machinesTable.categoryId],
-      references: [categoriesTable.id],
-    }),
+export const machinesRelations = relations(machinesTable, ({ one, many }) => ({
+  category: one(categoriesTable, {
+    fields: [machinesTable.categoryId],
+    references: [categoriesTable.id],
+  }),
 
-    subCategory: one(subCategoriesTable, {
-      fields: [machinesTable.subCategoryId],
-      references: [subCategoriesTable.id],
-    }),
-
-    machineTasks: many(machineTasksTable),
-  })
-);
+  tasks: many(tasksTable),
+}));
 
 // Task relations
-export const tasksRelations = relations(
-  tasksTable,
-  ({ many }) => ({
-    machineTasks: many(machineTasksTable),
-  })
-);
+export const tasksRelations = relations(tasksTable, ({ one, many }) => ({
+  machine: one(machinesTable, {
+    fields: [tasksTable.machineId],
+    references: [machinesTable.id],
+  }),
 
-// MachineTasks relations
-export const machineTasksRelations = relations(
-  machineTasksTable,
-  ({ one }) => ({
-    machine: one(machinesTable, {
-      fields: [machineTasksTable.machineId],
-      references: [machinesTable.id],
-    }),
+  logs: many(taskLog),
+}));
 
-    task: one(tasksTable, {
-      fields: [machineTasksTable.taskId],
-      references: [tasksTable.id],
-    }),
-  })
-);
+// TaskLog relations
+export const taskLogRelations = relations(taskLog, ({ one }) => ({
+  task: one(tasksTable, {
+    fields: [taskLog.taskId],
+    references: [tasksTable.id],
+  }),
+}));
