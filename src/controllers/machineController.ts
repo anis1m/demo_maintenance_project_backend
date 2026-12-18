@@ -67,6 +67,7 @@ export const createMachine: RequestHandler = async (req, res, next) => {
               description: x.description,
               taskdatetype: x.taskdatetype,
               taskdatevalue: x.taskdatevalue,
+              markascompleted: false,
             })
             .returning();
 
@@ -320,6 +321,7 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
             description: x.description,
             taskdatetype: x.taskdatetype,
             taskdatevalue: x.taskdatevalue,
+            markascompleted: x.markascompleted,
           })
           .where(eq(tasksTable.id, x.id))
           .returning();
@@ -375,6 +377,7 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
             description: x.description,
             taskdatetype: x.taskdatetype,
             taskdatevalue: x.taskdatevalue,
+            markascompleted: x.markascompleted,
           })
           .returning();
 

@@ -1,4 +1,3 @@
-
 import type { RequestHandler } from "express";
 import { eq, desc } from "drizzle-orm";
 
@@ -63,13 +62,8 @@ export const createCategory: RequestHandler = async (req, res, next) => {
   }
 };
 
-
 // GET ALL CATEGORIES
-export const getAllCategories: RequestHandler = async (
-  req,
-  res,
-  next
-) => {
+export const getAllCategories: RequestHandler = async (req, res, next) => {
   try {
     const categories = await db
       .select()
@@ -86,13 +80,26 @@ export const getAllCategories: RequestHandler = async (
   }
 };
 
+export const getCategoriesDropdown: RequestHandler = async (req, res, next) => {
+  try {
+    const categoriesdropdown = await db
+      .select({
+        id: categoriesTable.id,
+        name: categoriesTable.name,
+      })
+      .from(categoriesTable);
+    res.status(200).json({
+      success: true,
+      count: categoriesdropdown.length,
+      data: categoriesdropdown,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
 
 // GET CATEGORY BY ID
-export const getCategoryById: RequestHandler = async (
-  req,
-  res,
-  next
-) => {
+export const getCategoryById: RequestHandler = async (req, res, next) => {
   try {
     const id = Number(req.params.id);
 
@@ -127,13 +134,8 @@ export const getCategoryById: RequestHandler = async (
   }
 };
 
-
 // UPDATE CATEGORY
-export const updateCategory: RequestHandler = async (
-  req,
-  res,
-  next
-) => {
+export const updateCategory: RequestHandler = async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     const { name, description } = req.body;
@@ -164,10 +166,7 @@ export const updateCategory: RequestHandler = async (
     }
 
     if (description !== undefined) {
-      if (
-        description !== null &&
-        typeof description !== "string"
-      ) {
+      if (description !== null && typeof description !== "string") {
         res.status(400).json({
           success: false,
           message: "Description must be a string or null",
@@ -176,9 +175,7 @@ export const updateCategory: RequestHandler = async (
       }
 
       updateData.description =
-        typeof description === "string"
-          ? description.trim()
-          : null;
+        typeof description === "string" ? description.trim() : null;
     }
 
     if (Object.keys(updateData).length === 0) {
@@ -237,13 +234,8 @@ export const updateCategory: RequestHandler = async (
   }
 };
 
-
 // DELETE CATEGORY
-export const deleteCategory: RequestHandler = async (
-  req,
-  res,
-  next
-) => {
+export const deleteCategory: RequestHandler = async (req, res, next) => {
   try {
     const id = Number(req.params.id);
 

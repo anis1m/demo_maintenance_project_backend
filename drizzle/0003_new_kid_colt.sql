@@ -1,0 +1,1 @@
+ALTER TABLE "tasks" ADD COLUMN "markascompleted" boolean NOT NULL;

@@ -65,6 +65,7 @@ export const createTask: RequestHandler = async (req, res, next) => {
         description: description ?? null,
         taskdatetype,
         taskdatevalue,
+        markascompleted: false,
       })
       .returning();
 
@@ -81,7 +82,12 @@ export const createTask: RequestHandler = async (req, res, next) => {
 export const getAllTasks: RequestHandler = async (req, res, next) => {
   try {
     const tasks = await db
-      .select()
+      .select({
+        id: tasksTable.id,
+        name: tasksTable.name,
+        description: tasksTable.description,
+        machine: machinesTable.name,
+      })
       .from(tasksTable)
       .leftJoin(machinesTable, eq(tasksTable.machineId, machinesTable.id))
       .orderBy(desc(tasksTable.id));
@@ -180,8 +186,14 @@ export const updateTask: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    const { machineId, name, description, taskdatetype, taskdatevalue } =
-      req.body;
+    const {
+      machineId,
+      name,
+      description,
+      taskdatetype,
+      taskdatevalue,
+      markascompleted,
+    } = req.body;
 
     if (
       machineId === undefined &&
@@ -213,6 +225,7 @@ export const updateTask: RequestHandler = async (req, res, next) => {
       description?: string | null;
       taskdatetype?: "Day" | "Month" | "Year";
       taskdatevalue?: number;
+      markascompleted?: boolean;
     } = {};
 
     if (machineId !== undefined) {
@@ -270,6 +283,8 @@ export const updateTask: RequestHandler = async (req, res, next) => {
     if (taskdatevalue) {
       updateData.taskdatevalue = taskdatevalue;
     }
+
+    updateData.markascompleted = markascompleted ?? false;
 
     const [updatedTask] = await db
       .update(tasksTable)

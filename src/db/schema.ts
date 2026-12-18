@@ -6,6 +6,7 @@ import {
   date,
   pgEnum,
   primaryKey,
+  boolean,
 } from "drizzle-orm/pg-core";
 
 export const taskdatetypeEnum = pgEnum("task_date_type", [
@@ -31,6 +32,7 @@ export const tasksTable = pgTable("tasks", {
   description: varchar({ length: 500 }),
   taskdatetype: taskdatetypeEnum().notNull(),
   taskdatevalue: integer().notNull(),
+  markascompleted: boolean().notNull(),
 });
 
 export const taskLog = pgTable("tasklog", {
