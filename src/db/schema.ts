@@ -32,7 +32,6 @@ export const tasksTable = pgTable("tasks", {
   description: varchar({ length: 500 }),
   taskdatetype: taskdatetypeEnum().notNull(),
   taskdatevalue: integer().notNull(),
-  markascompleted: boolean().notNull(),
 });
 
 export const taskLog = pgTable("tasklog", {

@@ -67,38 +67,41 @@ export const createMachine: RequestHandler = async (req, res, next) => {
               description: x.description,
               taskdatetype: x.taskdatetype,
               taskdatevalue: x.taskdatevalue,
-              markascompleted: false,
             })
             .returning();
 
-          await db.insert(taskLog).values({
-            taskId: insertedTask.id,
-            duedate: null,
-            completed_date: new Date(x.completed_date),
-          });
+          if (x.completed_date) {
+            const completedDate = new Date(x.completed_date);
 
-          const completedDate = new Date(x.completed_date);
+            const dueDate = new Date(completedDate);
 
-          const dueDate = new Date(completedDate);
+            if (insertedTask.taskdatetype === "Day") {
+              dueDate.setDate(dueDate.getDate() + insertedTask.taskdatevalue);
+            } else if (insertedTask.taskdatetype === "Month") {
+              dueDate.setMonth(dueDate.getMonth() + insertedTask.taskdatevalue);
+            } else {
+              dueDate.setFullYear(
+                dueDate.getFullYear() + insertedTask.taskdatevalue,
+              );
+            }
 
-          if (x.taskdatetype === "Day") {
-            dueDate.setDate(dueDate.getDate() + x.taskdatevalue);
-          } else if (x.taskdatetype === "Month") {
-            dueDate.setMonth(dueDate.getMonth() + x.taskdatevalue);
-          } else {
-            dueDate.setFullYear(dueDate.getFullYear() + x.taskdatevalue);
+            await db.insert(taskLog).values({
+              taskId: insertedTask.id,
+              duedate: null,
+              completed_date: completedDate,
+            });
+
+            await db.insert(taskLog).values({
+              taskId: insertedTask.id,
+              duedate: dueDate,
+              completed_date: null,
+            });
           }
-
-          await db.insert(taskLog).values({
-            taskId: insertedTask.id,
-            duedate: dueDate,
-            completed_date: null,
-          });
         });
       }
     }
 
-    res.status(201).json({
+    res.status(200).json({
       message: "Machine created successfully",
       data: machine,
     });
@@ -321,12 +324,11 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
             description: x.description,
             taskdatetype: x.taskdatetype,
             taskdatevalue: x.taskdatevalue,
-            markascompleted: x.markascompleted,
           })
           .where(eq(tasksTable.id, x.id))
           .returning();
 
-        if (x.markascompleted == true) {
+        if (x.completed_date) {
           const [lastTaskLog] = await db
             .select()
             .from(taskLog)
@@ -338,12 +340,14 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
 
           const dueDate = new Date(completedDate);
 
-          if (x.taskdatetype === "Day") {
-            dueDate.setDate(dueDate.getDate() + x.taskdatevalue);
-          } else if (x.taskdatetype === "Month") {
-            dueDate.setMonth(dueDate.getMonth() + x.taskdatevalue);
+          if (updatedTask.taskdatetype === "Day") {
+            dueDate.setDate(dueDate.getDate() + updatedTask.taskdatevalue);
+          } else if (updatedTask.taskdatetype === "Month") {
+            dueDate.setMonth(dueDate.getMonth() + updatedTask.taskdatevalue);
           } else {
-            dueDate.setFullYear(dueDate.getFullYear() + x.taskdatevalue);
+            dueDate.setFullYear(
+              dueDate.getFullYear() + updatedTask.taskdatevalue,
+            );
           }
 
           await db
@@ -351,7 +355,7 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
             .set({
               taskId: lastTaskLog.taskId,
               duedate: lastTaskLog.duedate,
-              completed_date: new Date(x.completed_date),
+              completed_date: completedDate,
             })
             .where(eq(taskLog.id, lastTaskLog.id));
 
@@ -377,27 +381,28 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
             description: x.description,
             taskdatetype: x.taskdatetype,
             taskdatevalue: x.taskdatevalue,
-            markascompleted: x.markascompleted,
           })
           .returning();
-
-        await db.insert(taskLog).values({
-          taskId: insertedTask.id,
-          duedate: null,
-          completed_date: new Date(x.completed_date),
-        });
 
         const completedDate = new Date(x.completed_date);
 
         const dueDate = new Date(completedDate);
 
-        if (x.taskdatetype === "Day") {
-          dueDate.setDate(dueDate.getDate() + x.taskdatevalue);
-        } else if (x.taskdatetype === "Month") {
-          dueDate.setMonth(dueDate.getMonth() + x.taskdatevalue);
+        if (insertedTask.taskdatetype === "Day") {
+          dueDate.setDate(dueDate.getDate() + insertedTask.taskdatevalue);
+        } else if (insertedTask.taskdatetype === "Month") {
+          dueDate.setMonth(dueDate.getMonth() + insertedTask.taskdatevalue);
         } else {
-          dueDate.setFullYear(dueDate.getFullYear() + x.taskdatevalue);
+          dueDate.setFullYear(
+            dueDate.getFullYear() + insertedTask.taskdatevalue,
+          );
         }
+
+        await db.insert(taskLog).values({
+          taskId: insertedTask.id,
+          duedate: null,
+          completed_date: completedDate,
+        });
 
         await db.insert(taskLog).values({
           taskId: insertedTask.id,

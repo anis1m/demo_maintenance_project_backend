@@ -7,6 +7,7 @@ import {
   getTaskLogById,
   updateTaskLog,
   deleteTaskLog,
+  getTaskLogsByDateRange,
 } from "../controllers/taskLogController";
 
 const router = Router();
@@ -28,5 +29,7 @@ router.put("/:id", updateTaskLog);
 
 // Delete a task log
 router.delete("/:id", deleteTaskLog);
+
+router.post("/daterange", getTaskLogsByDateRange);
 
 export default router;

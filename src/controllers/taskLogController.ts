@@ -1,8 +1,8 @@
 import type { RequestHandler } from "express";
-import { eq, desc } from "drizzle-orm";
+import { and, eq, gte, lte, desc } from "drizzle-orm";
 
 import { db } from "../db";
-import { taskLog, tasksTable } from "../db/schema";
+import { machinesTable, taskLog, tasksTable } from "../db/schema";
 
 // CREATE TASK LOG
 export const createTaskLog: RequestHandler = async (req, res, next) => {
@@ -94,9 +94,11 @@ export const getAllTaskLogs: RequestHandler = async (req, res, next) => {
         taskName: tasksTable.name,
         duedate: taskLog.duedate,
         completed_date: taskLog.completed_date,
+        machineName: machinesTable.name,
       })
       .from(taskLog)
       .leftJoin(tasksTable, eq(taskLog.taskId, tasksTable.id))
+      .leftJoin(machinesTable, eq(tasksTable.machineId, machinesTable.id))
       .orderBy(desc(taskLog.id));
 
     res.status(200).json({
@@ -119,22 +121,51 @@ export const getTaskLogsByTaskId: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    const [task] = await db
-      .select()
-      .from(tasksTable)
-      .where(eq(tasksTable.id, taskId));
+    const logs = await db
+      .select({
+        id: taskLog.id,
+        taskId: taskLog.taskId,
+        taskName: tasksTable.name,
+        duedate: taskLog.duedate,
+        completed_date: taskLog.completed_date,
+        machineName: machinesTable.name,
+      })
+      .from(taskLog)
+      .leftJoin(tasksTable, eq(taskLog.taskId, tasksTable.id))
+      .leftJoin(machinesTable, eq(tasksTable.machineId, machinesTable.id))
+      .where(eq(taskLog.taskId, taskId))
+      .orderBy(desc(taskLog.id));
 
-    if (!task) {
-      res.status(404).json({
-        message: "Task not found",
-      });
-      return;
+    res.status(200).json({
+      data: logs,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getTaskLogsByDateRange: RequestHandler = async (
+  req,
+  res,
+  next,
+) => {
+  try {
+    const { taskId, startDate, endDate } = req.body;
+
+    const conditions = [eq(taskLog.taskId, taskId)];
+
+    if (startDate) {
+      conditions.push(gte(taskLog.duedate, new Date(startDate)));
+    }
+
+    if (endDate) {
+      conditions.push(lte(taskLog.duedate, new Date(endDate)));
     }
 
     const logs = await db
       .select()
       .from(taskLog)
-      .where(eq(taskLog.taskId, taskId))
+      .where(and(...conditions))
       .orderBy(desc(taskLog.id));
 
     res.status(200).json({

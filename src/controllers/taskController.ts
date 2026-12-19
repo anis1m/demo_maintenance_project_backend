@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, sql } from "drizzle-orm";
 
 import { db } from "../db";
 import {
@@ -7,6 +7,7 @@ import {
   tasksTable,
   taskLog,
   taskdatetypeEnum,
+  categoriesTable,
 } from "../db/schema";
 
 // CREATE TASK
@@ -65,7 +66,6 @@ export const createTask: RequestHandler = async (req, res, next) => {
         description: description ?? null,
         taskdatetype,
         taskdatevalue,
-        markascompleted: false,
       })
       .returning();
 
@@ -87,6 +87,24 @@ export const getAllTasks: RequestHandler = async (req, res, next) => {
         name: tasksTable.name,
         description: tasksTable.description,
         machine: machinesTable.name,
+        taskdatetype: tasksTable.taskdatetype,
+        taskdatevalue: tasksTable.taskdatevalue,
+        last_completion_date: sql<Date | null>`(
+          SELECT completed_date
+          FROM tasklog
+          WHERE tasklog."taskId" = ${tasksTable.id}
+          ORDER BY tasklog.id DESC
+          OFFSET 1
+          LIMIT 1
+        )`,
+
+        next_due_date: sql<Date | null>`(
+          SELECT duedate
+          FROM tasklog
+          WHERE tasklog."taskId" = ${tasksTable.id}
+          ORDER BY tasklog.id DESC
+          LIMIT 1
+        )`,
       })
       .from(tasksTable)
       .leftJoin(machinesTable, eq(tasksTable.machineId, machinesTable.id))
@@ -115,6 +133,11 @@ export const getTaskById: RequestHandler = async (req, res, next) => {
     const [task] = await db
       .select()
       .from(tasksTable)
+      .leftJoin(machinesTable, eq(machinesTable.id, tasksTable.machineId))
+      .leftJoin(
+        categoriesTable,
+        eq(machinesTable.categoryId, categoriesTable.id),
+      )
       .where(eq(tasksTable.id, id));
 
     if (!task) {
