@@ -1,8 +1,22 @@
 import type { RequestHandler } from "express";
-import { and, eq, gte, lte, desc } from "drizzle-orm";
+import {
+  and,
+  eq,
+  gte,
+  lte,
+  desc,
+  sql,
+  isNull,
+  getTableColumns,
+} from "drizzle-orm";
 
 import { db } from "../db";
-import { machinesTable, taskLog, tasksTable } from "../db/schema";
+import {
+  categoriesTable,
+  machinesTable,
+  taskLog,
+  tasksTable,
+} from "../db/schema";
 
 // CREATE TASK LOG
 export const createTaskLog: RequestHandler = async (req, res, next) => {
@@ -158,7 +172,11 @@ export const getTaskLogsByDateRange: RequestHandler = async (
   try {
     const { taskId, startDate, endDate } = req.body;
 
-    const conditions = [eq(taskLog.taskId, taskId)];
+    const conditions = [];
+
+    if (taskId) {
+      conditions.push(eq(taskLog.taskId, taskId));
+    }
 
     if (startDate) {
       conditions.push(gte(taskLog.duedate, new Date(startDate)));
@@ -180,6 +198,63 @@ export const getTaskLogsByDateRange: RequestHandler = async (
   } catch (error) {
     res.status(500).json({
       success: false,
+    });
+  }
+};
+
+export const getDueTaskLogs: RequestHandler = async (req, res, next) => {
+  try {
+    const { taskId, startDate, endDate } = req.body;
+
+    const conditions = [];
+
+    if (taskId) {
+      conditions.push(eq(taskLog.taskId, taskId));
+    }
+
+    if (startDate) {
+      conditions.push(gte(taskLog.duedate, new Date(startDate)));
+    }
+
+    if (endDate) {
+      conditions.push(lte(taskLog.duedate, new Date(endDate)));
+    }
+
+    const rankedLogs = db
+      .select({
+        id: taskLog.id,
+        taskId: taskLog.taskId,
+        duedate: taskLog.duedate,
+        completed_date: taskLog.completed_date,
+
+        row_num: sql<number>`ROW_NUMBER() OVER (
+          PARTITION BY ${taskLog.taskId}
+          ORDER BY ${taskLog.id} DESC
+        )`.as("row_num"),
+      })
+      .from(taskLog)
+      .where(and(...conditions))
+      .as("ranked_logs");
+
+    const logs = await db
+      .select()
+      .from(rankedLogs)
+      .innerJoin(tasksTable, eq(rankedLogs.taskId, tasksTable.id))
+      .innerJoin(machinesTable, eq(tasksTable.machineId, machinesTable.id))
+      .innerJoin(
+        categoriesTable,
+        eq(machinesTable.categoryId, categoriesTable.id),
+      )
+      .where(and(eq(rankedLogs.row_num, 1), isNull(rankedLogs.completed_date)));
+
+    res.status(200).json({
+      data: logs,
+    });
+  } catch (error) {
+    console.log(error);
+    res.status(500).json({
+      success: false,
+      message: error,
     });
   }
 };
