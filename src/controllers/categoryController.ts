@@ -58,7 +58,9 @@ export const createCategory: RequestHandler = async (req, res, next) => {
       data: newCategory,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+    });
   }
 };
 
@@ -76,7 +78,9 @@ export const getAllCategories: RequestHandler = async (req, res, next) => {
       data: categories,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+    });
   }
 };
 
@@ -94,7 +98,9 @@ export const getCategoriesDropdown: RequestHandler = async (req, res, next) => {
       data: categoriesdropdown,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+    });
   }
 };
 
@@ -130,7 +136,9 @@ export const getCategoryById: RequestHandler = async (req, res, next) => {
       data: category,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+    });
   }
 };
 
@@ -230,7 +238,9 @@ export const updateCategory: RequestHandler = async (req, res, next) => {
       data: updatedCategory,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+    });
   }
 };
 
@@ -266,6 +276,9 @@ export const deleteCategory: RequestHandler = async (req, res, next) => {
       data: deletedCategory,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+      message: error,
+    });
   }
 };

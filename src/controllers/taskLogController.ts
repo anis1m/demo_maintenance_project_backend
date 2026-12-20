@@ -80,7 +80,9 @@ export const createTaskLog: RequestHandler = async (req, res, next) => {
       data: log,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+    });
   }
 };
 
@@ -105,7 +107,9 @@ export const getAllTaskLogs: RequestHandler = async (req, res, next) => {
       data: logs,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+    });
   }
 };
 
@@ -140,7 +144,9 @@ export const getTaskLogsByTaskId: RequestHandler = async (req, res, next) => {
       data: logs,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+    });
   }
 };
 
@@ -172,7 +178,9 @@ export const getTaskLogsByDateRange: RequestHandler = async (
       data: logs,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+    });
   }
 };
 
@@ -201,7 +209,9 @@ export const getTaskLogById: RequestHandler = async (req, res, next) => {
       data: log,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+    });
   }
 };
 
@@ -319,7 +329,9 @@ export const updateTaskLog: RequestHandler = async (req, res, next) => {
       data: updatedLog,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+    });
   }
 };
 
@@ -352,6 +364,8 @@ export const deleteTaskLog: RequestHandler = async (req, res, next) => {
       data: deletedLog,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+    });
   }
 };

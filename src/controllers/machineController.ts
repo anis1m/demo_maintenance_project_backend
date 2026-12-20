@@ -21,6 +21,7 @@ export const createMachine: RequestHandler = async (req, res, next) => {
       !name.trim()
     ) {
       res.status(400).json({
+        success: false,
         message: "Category and machine name are required",
       });
       return;
@@ -102,11 +103,14 @@ export const createMachine: RequestHandler = async (req, res, next) => {
     }
 
     res.status(200).json({
+      success: true,
       message: "Machine created successfully",
       data: machine,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+    });
   }
 };
 
@@ -132,7 +136,9 @@ export const getAllMachines: RequestHandler = async (req, res, next) => {
       data: machines,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+    });
   }
 };
 
@@ -148,10 +154,13 @@ export const getMachineById: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    const [machine] = await db
-      .select()
-      .from(machinesTable)
-      .where(eq(machinesTable.id, id));
+    const machine = await db.query.machinesTable.findFirst({
+      where: eq(machinesTable.id, 1),
+
+      with: {
+        tasks: true,
+      },
+    });
 
     if (!machine) {
       res.status(404).json({
@@ -161,10 +170,13 @@ export const getMachineById: RequestHandler = async (req, res, next) => {
     }
 
     res.status(200).json({
+      success: true,
       data: machine,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+    });
   }
 };
 
@@ -210,13 +222,16 @@ export const getMachineDetails: RequestHandler = async (req, res, next) => {
       .orderBy(desc(tasksTable.id));
 
     res.status(200).json({
+      success: true,
       data: {
         ...machine,
         tasks,
       },
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+    });
   }
 };
 
@@ -259,6 +274,7 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
 
     if (name !== undefined && (typeof name !== "string" || !name.trim())) {
       res.status(400).json({
+        success: false,
         message: "Machine name cannot be empty",
       });
       return;
@@ -275,6 +291,7 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
 
       if (!Number.isInteger(parsedCategoryId) || parsedCategoryId <= 0) {
         res.status(400).json({
+          success: false,
           message: "Invalid category ID",
         });
         return;
@@ -287,6 +304,7 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
 
       if (!category) {
         res.status(404).json({
+          success: false,
           message: "Category not found",
         });
         return;
@@ -384,40 +402,45 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
           })
           .returning();
 
-        const completedDate = new Date(x.completed_date);
+        if (x.completed_date) {
+          const completedDate = new Date(x.completed_date);
 
-        const dueDate = new Date(completedDate);
+          const dueDate = new Date(completedDate);
 
-        if (insertedTask.taskdatetype === "Day") {
-          dueDate.setDate(dueDate.getDate() + insertedTask.taskdatevalue);
-        } else if (insertedTask.taskdatetype === "Month") {
-          dueDate.setMonth(dueDate.getMonth() + insertedTask.taskdatevalue);
-        } else {
-          dueDate.setFullYear(
-            dueDate.getFullYear() + insertedTask.taskdatevalue,
-          );
+          if (insertedTask.taskdatetype === "Day") {
+            dueDate.setDate(dueDate.getDate() + insertedTask.taskdatevalue);
+          } else if (insertedTask.taskdatetype === "Month") {
+            dueDate.setMonth(dueDate.getMonth() + insertedTask.taskdatevalue);
+          } else {
+            dueDate.setFullYear(
+              dueDate.getFullYear() + insertedTask.taskdatevalue,
+            );
+          }
+
+          await db.insert(taskLog).values({
+            taskId: insertedTask.id,
+            duedate: null,
+            completed_date: completedDate,
+          });
+
+          await db.insert(taskLog).values({
+            taskId: insertedTask.id,
+            duedate: dueDate,
+            completed_date: null,
+          });
         }
-
-        await db.insert(taskLog).values({
-          taskId: insertedTask.id,
-          duedate: null,
-          completed_date: completedDate,
-        });
-
-        await db.insert(taskLog).values({
-          taskId: insertedTask.id,
-          duedate: dueDate,
-          completed_date: null,
-        });
       });
     }
 
     res.status(200).json({
+      success: true,
       message: "Machine updated successfully",
       data: updatedMachine,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+    });
   }
 };
 
@@ -450,6 +473,8 @@ export const deleteMachine: RequestHandler = async (req, res, next) => {
       data: deletedMachine,
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({
+      success: false,
+    });
   }
 };

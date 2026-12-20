@@ -1,8 +1,6 @@
-
 import { Router } from "express";
 
 import {
-  createTask,
   getAllTasks,
   getTaskById,
   updateTask,
@@ -10,8 +8,6 @@ import {
 } from "../controllers/taskController";
 
 const router = Router();
-
-router.post("/", createTask);
 
 router.get("/", getAllTasks);
 
