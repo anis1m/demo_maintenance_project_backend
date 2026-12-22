@@ -155,7 +155,7 @@ export const getMachineById: RequestHandler = async (req, res, next) => {
     }
 
     const machine = await db.query.machinesTable.findFirst({
-      where: eq(machinesTable.id, 1),
+      where: eq(machinesTable.id, id),
 
       with: {
         tasks: true,
@@ -164,6 +164,7 @@ export const getMachineById: RequestHandler = async (req, res, next) => {
 
     if (!machine) {
       res.status(404).json({
+        success: false,
         message: "Machine not found",
       });
       return;
