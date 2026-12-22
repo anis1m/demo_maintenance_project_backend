@@ -147,14 +147,8 @@ export const updateTask: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    const {
-      name,
-      description,
-      completed_date,
-      taskdatetype,
-      taskdatevalue,
-      markascompleted,
-    } = req.body;
+    const { name, description, completed_date, taskdatetype, taskdatevalue } =
+      req.body;
 
     const [updatedTask] = await db
       .update(tasksTable)
@@ -172,7 +166,7 @@ export const updateTask: RequestHandler = async (req, res, next) => {
         .select()
         .from(taskLog)
         .where(eq(taskLog.taskId, id))
-        .orderBy(desc(taskLog.taskId))
+        .orderBy(desc(taskLog.id))
         .limit(1);
 
       const completedDate = new Date(completed_date);

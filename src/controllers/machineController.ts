@@ -351,7 +351,7 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
             .select()
             .from(taskLog)
             .where(eq(taskLog.taskId, x.id))
-            .orderBy(desc(taskLog.taskId))
+            .orderBy(desc(taskLog.id))
             .limit(1);
 
           const completedDate = new Date(x.completed_date);
@@ -463,12 +463,14 @@ export const deleteMachine: RequestHandler = async (req, res, next) => {
 
     if (!deletedMachine) {
       res.status(404).json({
+        success: false,
         message: "Machine not found",
       });
       return;
     }
 
     res.status(200).json({
+      success: true,
       message: "Machine deleted successfully",
       data: deletedMachine,
     });
