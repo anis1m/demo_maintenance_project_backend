@@ -9,6 +9,7 @@ import {
   taskdatetypeEnum,
   categoriesTable,
 } from "../db/schema";
+import { isSameDate } from "../utils/datefunctions";
 
 // GET ALL TASKS
 export const getAllTasks: RequestHandler = async (req, res, next) => {
@@ -147,54 +148,101 @@ export const updateTask: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    const { name, description, completed_date, taskdatetype, taskdatevalue } =
-      req.body;
+    const {
+      name,
+      description,
+      completed_date,
+      taskdatetype,
+      taskdatevalue,
+      markascompleted,
+    } = req.body;
+
+    const [fetchedTask] = await db
+      .select()
+      .from(tasksTable)
+      .where(eq(tasksTable.id, id))
+      .limit(1);
 
     const [updatedTask] = await db
       .update(tasksTable)
       .set({
-        name: name,
-        description: description,
-        taskdatetype: taskdatetype,
-        taskdatevalue: taskdatevalue,
+        name: name ?? fetchedTask.name,
+        description: description ?? fetchedTask.description,
+        taskdatetype: taskdatetype ?? fetchedTask.taskdatetype,
+        taskdatevalue: taskdatevalue ?? fetchedTask.taskdatevalue,
+        completed_date: new Date(completed_date ?? fetchedTask.completed_date),
       })
       .where(eq(tasksTable.id, id))
       .returning();
 
-    if (completed_date) {
-      const [lastTaskLog] = await db
-        .select()
-        .from(taskLog)
-        .where(eq(taskLog.taskId, id))
-        .orderBy(desc(taskLog.id))
-        .limit(1);
+    const last2ticketlogs = await db
+      .select()
+      .from(taskLog)
+      .where(eq(taskLog.taskId, id))
+      .orderBy(desc(taskLog.id))
+      .limit(2);
 
-      const completedDate = new Date(completed_date);
+    const completedDate = new Date(updatedTask.completed_date);
+    const dueDate = new Date(completedDate);
 
-      const dueDate = new Date(completedDate);
+    if (updatedTask.taskdatetype === "Day") {
+      dueDate.setDate(dueDate.getDate() + updatedTask.taskdatevalue);
+    } else if (updatedTask.taskdatetype === "Month") {
+      dueDate.setMonth(dueDate.getMonth() + updatedTask.taskdatevalue);
+    } else {
+      dueDate.setFullYear(dueDate.getFullYear() + updatedTask.taskdatevalue);
+    }
 
-      if (updatedTask.taskdatetype === "Day") {
-        dueDate.setDate(dueDate.getDate() + updatedTask.taskdatevalue);
-      } else if (updatedTask.taskdatetype === "Month") {
-        dueDate.setMonth(dueDate.getMonth() + updatedTask.taskdatevalue);
-      } else {
-        dueDate.setFullYear(dueDate.getFullYear() + updatedTask.taskdatevalue);
-      }
+    if (markascompleted) {
+      await db
+        .update(taskLog)
+        .set({
+          completed_date: completedDate,
+          markascompleted: true,
+        })
+        .where(eq(taskLog.id, last2ticketlogs[0].id));
+
+      await db.insert(taskLog).values({
+        taskId: last2ticketlogs[0].taskId,
+        duedate: dueDate,
+        completed_date: null,
+        taskdatetype: updatedTask.taskdatetype,
+        taskdatevalue: updatedTask.taskdatevalue,
+      });
+    } else if (
+      !isSameDate(fetchedTask.completed_date, updatedTask.completed_date) &&
+      last2ticketlogs[1].markascompleted
+    ) {
+      await db
+        .update(taskLog)
+        .set({
+          completed_date: completedDate,
+        })
+        .where(eq(taskLog.id, last2ticketlogs[0].id));
+
+      await db.insert(taskLog).values({
+        taskId: last2ticketlogs[0].taskId,
+        duedate: dueDate,
+        completed_date: null,
+        taskdatetype: updatedTask.taskdatetype,
+        taskdatevalue: updatedTask.taskdatevalue,
+      });
+    } else {
+      await db
+        .update(taskLog)
+        .set({
+          completed_date: completedDate,
+        })
+        .where(eq(taskLog.id, last2ticketlogs[1].id));
 
       await db
         .update(taskLog)
         .set({
-          taskId: lastTaskLog.taskId,
-          duedate: lastTaskLog.duedate,
-          completed_date: completedDate,
+          duedate: dueDate,
+          taskdatetype: updatedTask.taskdatetype,
+          taskdatevalue: updatedTask.taskdatevalue,
         })
-        .where(eq(taskLog.id, lastTaskLog.id));
-
-      await db.insert(taskLog).values({
-        taskId: lastTaskLog.taskId,
-        duedate: dueDate,
-        completed_date: null,
-      });
+        .where(eq(taskLog.id, last2ticketlogs[0].id));
     }
 
     res.status(200).json({

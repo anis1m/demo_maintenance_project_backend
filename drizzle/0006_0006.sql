@@ -1,0 +1,1 @@
+ALTER TABLE "tasklog" ADD COLUMN "markascompleted" boolean DEFAULT false NOT NULL;

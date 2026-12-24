@@ -36,6 +36,20 @@
       "when": 1797663472814,
       "tag": "0004_0004",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798012861107,
+      "tag": "0005_burly_norrin_radd",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798026024895,
+      "tag": "0006_0006",
+      "breakpoints": true
     }
   ]
 }

@@ -32,6 +32,7 @@ export const tasksTable = pgTable("tasks", {
   description: varchar({ length: 500 }),
   taskdatetype: taskdatetypeEnum().notNull(),
   taskdatevalue: integer().notNull(),
+  completed_date: date({ mode: "date" }).notNull(),
 });
 
 export const taskLog = pgTable("tasklog", {
@@ -41,6 +42,9 @@ export const taskLog = pgTable("tasklog", {
     .references(() => tasksTable.id, { onDelete: "cascade" }),
   duedate: date({ mode: "date" }),
   completed_date: date({ mode: "date" }),
+  taskdatetype: taskdatetypeEnum(),
+  taskdatevalue: integer(),
+  markascompleted: boolean().notNull().default(false),
 });
 
 // Machines

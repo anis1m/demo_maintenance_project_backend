@@ -8,6 +8,7 @@ import {
   sql,
   isNull,
   getTableColumns,
+  or,
 } from "drizzle-orm";
 
 import { db } from "../db";
@@ -172,7 +173,9 @@ export const getTaskLogsByDateRange: RequestHandler = async (
   try {
     const { taskId, startDate, endDate } = req.body;
 
-    const conditions = [];
+    const conditions = [
+      or(isNull(taskLog.completed_date), eq(taskLog.markascompleted, true)),
+    ];
 
     if (taskId) {
       conditions.push(eq(taskLog.taskId, taskId));
@@ -206,7 +209,9 @@ export const getDueTaskLogs: RequestHandler = async (req, res, next) => {
   try {
     const { taskId, startDate, endDate } = req.body;
 
-    const conditions = [];
+    const conditions = [
+      or(isNull(taskLog.completed_date), eq(taskLog.markascompleted, true)),
+    ];
 
     if (taskId) {
       conditions.push(eq(taskLog.taskId, taskId));
