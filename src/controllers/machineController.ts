@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, inArray } from "drizzle-orm";
 
 import { db } from "../db";
 import {
@@ -338,6 +338,23 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
         if (x.id) return true;
         return false;
       });
+
+      const allmachinetasks = await db
+        .select()
+        .from(tasksTable)
+        .where(eq(tasksTable.machineId, id));
+
+      const taskstodelete = allmachinetasks.filter(
+        (x) => !taskstoupdate.some((y) => y.id == x.id),
+      );
+
+      if (taskstodelete.length > 0)
+        await db.delete(tasksTable).where(
+          inArray(
+            tasksTable.id,
+            taskstodelete.map((x) => x.id),
+          ),
+        );
 
       taskstoupdate.forEach(async (x) => {
         const [fetchedTask] = await db
