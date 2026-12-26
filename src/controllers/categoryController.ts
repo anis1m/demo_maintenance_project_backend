@@ -1,8 +1,13 @@
 import type { RequestHandler } from "express";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, inArray } from "drizzle-orm";
 
 import { db } from "../db/index";
-import { categoriesTable } from "../db/schema";
+import {
+  categoriesTable,
+  machinesTable,
+  taskLog,
+  tasksTable,
+} from "../db/schema";
 
 // CREATE CATEGORY
 export const createCategory: RequestHandler = async (req, res, next) => {
@@ -60,6 +65,7 @@ export const createCategory: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -70,6 +76,7 @@ export const getAllCategories: RequestHandler = async (req, res, next) => {
     const categories = await db
       .select()
       .from(categoriesTable)
+      .where(eq(categoriesTable.isdeleted, false))
       .orderBy(desc(categoriesTable.id));
 
     res.status(200).json({
@@ -80,6 +87,7 @@ export const getAllCategories: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -91,7 +99,9 @@ export const getCategoriesDropdown: RequestHandler = async (req, res, next) => {
         id: categoriesTable.id,
         name: categoriesTable.name,
       })
-      .from(categoriesTable);
+      .from(categoriesTable)
+      .where(eq(categoriesTable.isdeleted, false));
+
     res.status(200).json({
       success: true,
       count: categoriesdropdown.length,
@@ -100,6 +110,7 @@ export const getCategoriesDropdown: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -138,6 +149,7 @@ export const getCategoryById: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -240,6 +252,7 @@ export const updateCategory: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -258,7 +271,10 @@ export const deleteCategory: RequestHandler = async (req, res, next) => {
     }
 
     const [deletedCategory] = await db
-      .delete(categoriesTable)
+      .update(categoriesTable)
+      .set({
+        isdeleted: true,
+      })
       .where(eq(categoriesTable.id, id))
       .returning();
 
@@ -269,6 +285,37 @@ export const deleteCategory: RequestHandler = async (req, res, next) => {
       });
       return;
     }
+
+    const deletedMachines = await db
+      .update(machinesTable)
+      .set({
+        isdeleted: true,
+      })
+      .where(eq(machinesTable.categoryId, deletedCategory.id))
+      .returning();
+
+    const deletedTasks = await db
+      .update(tasksTable)
+      .set({
+        isdeleted: true,
+      })
+      .where(
+        inArray(
+          tasksTable.machineId,
+          deletedMachines.map((x) => x.id),
+        ),
+      )
+      .returning();
+
+    await db
+      .update(taskLog)
+      .set({ isdeleted: true })
+      .where(
+        inArray(
+          taskLog.taskId,
+          deletedTasks.map((x) => x.id),
+        ),
+      );
 
     res.status(200).json({
       success: true,

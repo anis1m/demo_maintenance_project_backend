@@ -97,6 +97,7 @@ export const createTaskLog: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -114,6 +115,7 @@ export const getAllTaskLogs: RequestHandler = async (req, res, next) => {
         machineName: machinesTable.name,
       })
       .from(taskLog)
+      .where(eq(taskLog.isdeleted, false))
       .leftJoin(tasksTable, eq(taskLog.taskId, tasksTable.id))
       .leftJoin(machinesTable, eq(tasksTable.machineId, machinesTable.id))
       .orderBy(desc(taskLog.id));
@@ -124,6 +126,7 @@ export const getAllTaskLogs: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -152,7 +155,7 @@ export const getTaskLogsByTaskId: RequestHandler = async (req, res, next) => {
       .from(taskLog)
       .leftJoin(tasksTable, eq(taskLog.taskId, tasksTable.id))
       .leftJoin(machinesTable, eq(tasksTable.machineId, machinesTable.id))
-      .where(eq(taskLog.taskId, taskId))
+      .where(and(eq(taskLog.taskId, taskId), eq(taskLog.isdeleted, false)))
       .orderBy(desc(taskLog.id));
 
     res.status(200).json({
@@ -161,6 +164,7 @@ export const getTaskLogsByTaskId: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -175,6 +179,7 @@ export const getTaskLogsByDateRange: RequestHandler = async (
 
     const conditions = [
       or(isNull(taskLog.completed_date), eq(taskLog.markascompleted, true)),
+      eq(taskLog.isdeleted, false),
     ];
 
     if (taskId) {
@@ -201,6 +206,7 @@ export const getTaskLogsByDateRange: RequestHandler = async (
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -211,6 +217,7 @@ export const getDueTaskLogs: RequestHandler = async (req, res, next) => {
 
     const conditions = [
       or(isNull(taskLog.completed_date), eq(taskLog.markascompleted, true)),
+      eq(taskLog.isdeleted, false),
     ];
 
     if (taskId) {
@@ -291,6 +298,7 @@ export const getTaskLogById: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -411,6 +419,7 @@ export const updateTaskLog: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -428,7 +437,8 @@ export const deleteTaskLog: RequestHandler = async (req, res, next) => {
     }
 
     const [deletedLog] = await db
-      .delete(taskLog)
+      .update(taskLog)
+      .set({ isdeleted: true })
       .where(eq(taskLog.id, id))
       .returning();
 
@@ -446,6 +456,7 @@ export const deleteTaskLog: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };

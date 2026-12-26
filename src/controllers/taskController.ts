@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { eq, desc, sql } from "drizzle-orm";
+import { eq, desc, sql, and } from "drizzle-orm";
 
 import { db } from "../db";
 import {
@@ -25,7 +25,7 @@ export const getAllTasks: RequestHandler = async (req, res, next) => {
         last_completion_date: sql<Date | null>`(
           SELECT completed_date
           FROM tasklog
-          WHERE tasklog."taskId" = ${tasksTable.id}
+          WHERE tasklog."taskId" = ${tasksTable.id} AND tasklog."isdeleted" = false
           ORDER BY tasklog.id DESC
           OFFSET 1
           LIMIT 1
@@ -34,12 +34,13 @@ export const getAllTasks: RequestHandler = async (req, res, next) => {
         next_due_date: sql<Date | null>`(
           SELECT duedate
           FROM tasklog
-          WHERE tasklog."taskId" = ${tasksTable.id}
+          WHERE tasklog."taskId" = ${tasksTable.id} AND tasklog."isdeleted" = false
           ORDER BY tasklog.id DESC
           LIMIT 1
         )`,
       })
       .from(tasksTable)
+      .where(eq(tasksTable.isdeleted, false))
       .leftJoin(machinesTable, eq(tasksTable.machineId, machinesTable.id))
       .orderBy(desc(tasksTable.id));
 
@@ -49,6 +50,7 @@ export const getAllTasks: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -88,6 +90,7 @@ export const getTaskById: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -120,7 +123,7 @@ export const getTaskDetails: RequestHandler = async (req, res, next) => {
     const logs = await db
       .select()
       .from(taskLog)
-      .where(eq(taskLog.taskId, id))
+      .where(and(eq(taskLog.taskId, id), eq(taskLog.isdeleted, false)))
       .orderBy(desc(taskLog.id));
 
     res.status(200).json({
@@ -132,6 +135,7 @@ export const getTaskDetails: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -155,6 +159,7 @@ export const updateTask: RequestHandler = async (req, res, next) => {
       taskdatetype,
       taskdatevalue,
       markascompleted,
+      remarks,
     } = req.body;
 
     const [fetchedTask] = await db
@@ -178,7 +183,7 @@ export const updateTask: RequestHandler = async (req, res, next) => {
     const last2ticketlogs = await db
       .select()
       .from(taskLog)
-      .where(eq(taskLog.taskId, id))
+      .where(and(eq(taskLog.taskId, id), eq(taskLog.isdeleted, false)))
       .orderBy(desc(taskLog.id))
       .limit(2);
 
@@ -199,6 +204,7 @@ export const updateTask: RequestHandler = async (req, res, next) => {
         .set({
           completed_date: completedDate,
           markascompleted: true,
+          remarks,
         })
         .where(eq(taskLog.id, last2ticketlogs[0].id));
 
@@ -253,6 +259,7 @@ export const updateTask: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -270,7 +277,10 @@ export const deleteTask: RequestHandler = async (req, res, next) => {
     }
 
     const [deletedTask] = await db
-      .delete(tasksTable)
+      .update(tasksTable)
+      .set({
+        isdeleted: true,
+      })
       .where(eq(tasksTable.id, id))
       .returning();
 
@@ -281,6 +291,11 @@ export const deleteTask: RequestHandler = async (req, res, next) => {
       return;
     }
 
+    await db
+      .update(taskLog)
+      .set({ isdeleted: true })
+      .where(eq(taskLog.taskId, deletedTask.id));
+
     res.status(200).json({
       success: true,
       message: "Task deleted successfully",
@@ -289,6 +304,7 @@ export const deleteTask: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };

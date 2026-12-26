@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { eq, desc, inArray } from "drizzle-orm";
+import { eq, desc, inArray, and } from "drizzle-orm";
 
 import { db } from "../db";
 import {
@@ -112,6 +112,7 @@ export const createMachine: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -128,6 +129,7 @@ export const getAllMachines: RequestHandler = async (req, res, next) => {
         categoryName: categoriesTable.name,
       })
       .from(machinesTable)
+      .where(eq(machinesTable.isdeleted, false))
       .leftJoin(
         categoriesTable,
         eq(machinesTable.categoryId, categoriesTable.id),
@@ -138,8 +140,6 @@ export const getAllMachines: RequestHandler = async (req, res, next) => {
       data: machines,
     });
   } catch (error) {
-    console.error("getAllMachines error:", error);
-
     res.status(500).json({
       success: false,
       message: error instanceof Error ? error.message : "Internal Server Error",
@@ -163,7 +163,9 @@ export const getMachineById: RequestHandler = async (req, res, next) => {
       where: eq(machinesTable.id, id),
 
       with: {
-        tasks: true,
+        tasks: {
+          where: (tasks, { eq }) => eq(tasks.isdeleted, false),
+        },
       },
     });
 
@@ -182,6 +184,7 @@ export const getMachineById: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -224,7 +227,7 @@ export const getMachineDetails: RequestHandler = async (req, res, next) => {
     const tasks = await db
       .select()
       .from(tasksTable)
-      .where(eq(tasksTable.machineId, id))
+      .where(and(eq(tasksTable.machineId, id), eq(tasksTable.isdeleted, false)))
       .orderBy(desc(tasksTable.id));
 
     res.status(200).json({
@@ -237,6 +240,7 @@ export const getMachineDetails: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -342,19 +346,36 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
       const allmachinetasks = await db
         .select()
         .from(tasksTable)
-        .where(eq(tasksTable.machineId, id));
+        .where(
+          and(eq(tasksTable.machineId, id), eq(tasksTable.isdeleted, false)),
+        );
 
       const taskstodelete = allmachinetasks.filter(
         (x) => !taskstoupdate.some((y) => y.id == x.id),
       );
 
-      if (taskstodelete.length > 0)
-        await db.delete(tasksTable).where(
-          inArray(
-            tasksTable.id,
-            taskstodelete.map((x) => x.id),
-          ),
-        );
+      if (taskstodelete.length > 0) {
+        const deletedTasks = await db
+          .update(tasksTable)
+          .set({ isdeleted: true })
+          .where(
+            inArray(
+              tasksTable.id,
+              taskstodelete.map((x) => x.id),
+            ),
+          )
+          .returning();
+
+        await db
+          .update(taskLog)
+          .set({ isdeleted: true })
+          .where(
+            inArray(
+              taskLog.taskId,
+              deletedTasks.map((x) => x.id),
+            ),
+          );
+      }
 
       taskstoupdate.forEach(async (x) => {
         const [fetchedTask] = await db
@@ -380,7 +401,7 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
         const last2ticketlogs = await db
           .select()
           .from(taskLog)
-          .where(eq(taskLog.taskId, x.id))
+          .where(and(eq(taskLog.taskId, x.id), eq(taskLog.isdeleted, false)))
           .orderBy(desc(taskLog.id))
           .limit(2);
 
@@ -506,6 +527,7 @@ export const updateMachine: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };
@@ -523,7 +545,8 @@ export const deleteMachine: RequestHandler = async (req, res, next) => {
     }
 
     const [deletedMachine] = await db
-      .delete(machinesTable)
+      .update(machinesTable)
+      .set({ isdeleted: true })
       .where(eq(machinesTable.id, id))
       .returning();
 
@@ -535,6 +558,22 @@ export const deleteMachine: RequestHandler = async (req, res, next) => {
       return;
     }
 
+    const deletedTasks = await db
+      .update(tasksTable)
+      .set({ isdeleted: true })
+      .where(eq(tasksTable.machineId, deletedMachine.id))
+      .returning();
+
+    await db
+      .update(taskLog)
+      .set({ isdeleted: true })
+      .where(
+        inArray(
+          taskLog.taskId,
+          deletedTasks.map((x) => x.id),
+        ),
+      );
+
     res.status(200).json({
       success: true,
       message: "Machine deleted successfully",
@@ -543,6 +582,7 @@ export const deleteMachine: RequestHandler = async (req, res, next) => {
   } catch (error) {
     res.status(500).json({
       success: false,
+      message: error instanceof Error ? error.message : "Internal Server Error",
     });
   }
 };

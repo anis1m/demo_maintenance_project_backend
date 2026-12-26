@@ -20,6 +20,7 @@ export const categoriesTable = pgTable("categories", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   name: varchar({ length: 200 }).notNull(),
   description: varchar({ length: 500 }),
+  isdeleted: boolean().notNull().default(false),
 });
 
 // Tasks
@@ -33,6 +34,7 @@ export const tasksTable = pgTable("tasks", {
   taskdatetype: taskdatetypeEnum().notNull(),
   taskdatevalue: integer().notNull(),
   completed_date: date({ mode: "date" }).notNull(),
+  isdeleted: boolean().notNull().default(false),
 });
 
 export const taskLog = pgTable("tasklog", {
@@ -45,6 +47,8 @@ export const taskLog = pgTable("tasklog", {
   taskdatetype: taskdatetypeEnum(),
   taskdatevalue: integer(),
   markascompleted: boolean().notNull().default(false),
+  isdeleted: boolean().notNull().default(false),
+  remarks: varchar({ length: 500 }),
 });
 
 // Machines
@@ -57,6 +61,7 @@ export const machinesTable = pgTable("machines", {
 
   name: varchar({ length: 200 }).notNull(),
   description: varchar({ length: 500 }),
+  isdeleted: boolean().notNull().default(false),
 });
 
 // Machine-Tasks junction table
